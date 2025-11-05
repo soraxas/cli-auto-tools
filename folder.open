@@ -1,0 +1,65 @@
+#!/bin/sh
+# folder - open the current or specified directory in the system's file manager (POSIX version)
+# Usage: folder [--debug] [path]
+# Opens the given path (or current dir) in a GUI file manager if possible.
+# Falls back to terminal file managers if no GUI is available.
+
+DEBUG=0
+TARGET_DIR=""
+
+# Parse arguments
+for arg in "$@"; do
+    case "$arg" in
+        --debug)
+            DEBUG=1
+            ;;
+        -*)
+            echo "folder: unknown option: $arg" >&2
+            exit 1
+            ;;
+        *)
+            TARGET_DIR=$arg
+            ;;
+    esac
+done
+
+[ -n "$TARGET_DIR" ] || TARGET_DIR=$(pwd)
+
+# Lists of managers (space-separated for POSIX compatibility)
+# xdg-open is the default for opening files and directories in the system's file manager but
+# it needs to be configured and non-deterministic
+GUI_MANAGERS="nautilus nemo dolphin thunar pcmanfm caja krusader"
+TERM_MANAGERS="yazi lf ranger mc nnn"
+
+debug() {
+    if [ "$DEBUG" -eq 1 ]; then
+        printf '%s\n' "DEBUG: $*"
+    fi
+}
+
+debug "Target directory: $TARGET_DIR"
+
+# Try GUI managers first
+for mgr in $GUI_MANAGERS; do
+    if command -v "$mgr" >/dev/null 2>&1; then
+        debug "Found GUI manager: $mgr"
+        "$mgr" "$TARGET_DIR" >/dev/null 2>&1 &
+        debug "Launched $mgr"
+        exit 0
+    else
+        debug "GUI manager not found: $mgr"
+    fi
+done
+
+# Try terminal managers if no GUI found
+for tmgr in $TERM_MANAGERS; do
+    if command -v "$tmgr" >/dev/null 2>&1; then
+        debug "Falling back to terminal manager: $tmgr"
+        exec "$tmgr" "$TARGET_DIR"
+    else
+        debug "Terminal manager not found: $tmgr"
+    fi
+done
+
+echo "folder: no compatible file manager found" >&2
+exit 1
